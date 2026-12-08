@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Report Form | Community Portal</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <button class="menu-btn" aria-label="Toggle menu">&#9776;</button>
+        <a href="dashboard.html">&#8962; Report Form</a>
+        <a href="profile.html" aria-label="Profile">&#9786; Profile</a>
+    </header>
+    <div class="layout">
+        <nav class="sidebar" aria-label="Main">
+            <a href="dashboard.html">Home</a>
+            <a href="my-reports.html" class="active">Report</a>
+            <a href="financial-links.html">Financial Support</a>
+            <a href="contact.html">Contact Us</a>
+            <a href="login.html">Logout</a>
+        </nav>
+        <main class="content">
+            <section class="card wide">
+                <h2>Report Form</h2>
+                <form action="report.php" method="post" enctype="multipart/form-data" data-validate novalidate>
+                    <label for="title">Title</label>
+                    <input id="title" name="title" type="text" required >
+                    <label for="description">Description</label>
+                    <textarea id="description" name="description" rows="5" required></textarea>
+                    <label for="media">Attach Img/Vid</label>
+                    <input id="media" name="media" type="file" accept="image/*,video/*">
+                    <p class("error" role("alert"></p>
+                    <button class("btn" type("submit">Submit</button>
+                </form>
+            </section>
+        </main>
+    </div>
+    <script src("js/main.js"></script>
+</body>
+</html>

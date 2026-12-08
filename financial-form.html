@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Financial Support Form | Community Portal</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <button class="menu-btn" aria-label="Toggle menu">&#9776;</button>
+        <a href="dashboard.html">&#8962; Financial Support Form</a>
+        <a href="profile.html" aria-label="Profile">&#9786; Profile</a>
+    </header>
+    <div class="layout">
+        <nav class="sidebar" aria-label="Main">
+            <a href="dashboard.html">Home</a>
+            <a href="my-reports.html">Report</a>
+            <a href="financial-links.html" class="active">Financial Support</a>
+            <a href="contact.html">Contact Us</a>
+            <a href="login.html">Logout</a>
+        </nav>
+        <main class="content">
+            <section class="card wide">
+                <h2>Financial Support Form</h2>
+                <form action="financial.php" method="post" enctype="multipart/form-data" data-validate novalidate>
+                    <label for="fullname">Full Name</label>
+                    <input id="fullname" name="fullname" type="text" required>
+                    <label for="income">Household Income (RM)</label>
+                    <input id="income" name="income" type="number" required>
+                    <label for="reason">Reason for Support</label>
+                    <textarea id="reason" name="reason" rows="4" required></textarea>
+                    <label for="doc">Supporting Document</label>
+                    <input id="doc" name="doc" type="file" accept="image/*,.pdf">
+                    <p class("error" role("alert"></p>
+                    <button class("btn" type("submit">Apply</button>
+                </form>
+            </section>
+        </main>
+    </div>
+    <script src=
+    
+    "js/main.js"></script>
+</body>
+</html>

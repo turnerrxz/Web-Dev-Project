@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>My Reports | Community Portal</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <button class="menu-btn" aria-label="Toggle menu">&#9776;</button>
+        <a href="dashboard.html">&#8962; My Reports</a>
+        <a href="profile.html" aria-label="Profile">&#9786; Profile</a>
+    </header>
+    <div class="layout">
+        <nav class="sidebar" aria-label="Main">
+            <a href="dashboard.html">Home</a>
+            <a href="my-reports.html" class="active">Report</a>
+            <a href="financial-links.html">Financial Support</a>
+            <a href="contact.html">Contact Us</a>
+            <a href="login.html">Logout</a>
+        </nav>
+        <main class="content">
+            <section class="card wide">
+                <h2>My Reports</h2>
+                <a class="btn" href="report.html">+ New Report</a>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Title</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Sample report</td>
+                            <td>2026-12-01</td>
+                            <td>Pending</td>
+                            <td><a class="btn small" href="report.html">Edit</a> <button class="btn small danger" onclick="return confirm('Delete this report?')">Delete</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </section>
+        </main>
+    </div>
+    <script src="js/main.js"></script>
+</body>
+</html>

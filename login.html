@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Login | Community Portal</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <a href="login.html">&#8962; Community Portal</a>
+    </header>
+    <main class="auth">
+        <section class="card">
+            <h2>Login</h2>
+            <form action="login.php" method="post" data-validate novalidate>
+                <label for="username">Username</label>
+                <input id="username" name="username" type="text" required >
+                <label for="password">Password</label>
+                <input id="password" name="password" type="password" required >
+                <p class="error" role="alert"></p>
+                <button class="btn" type="submit">Login</button>
+            </form>
+            <p><a href="forgot-password.html">Forgot password?</a> | <a href="signup.html">Sign up</a></p>
+        </section>
+    </main>
+    <script src="js/main.js"></script>
+</body>
+</html>

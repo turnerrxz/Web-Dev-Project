@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <title>Authentication | Community Portal</title>
+        <link rel="stylesheet" href="css/style.css">
+    </head>
+    <body>
+        <header class="header">
+            <a href="login.html">&#8962; Community Portal</a>
+        </header>
+        <main class="auth">
+            <section class="card">
+                <h2>Authentication</h2>
+                <p>Please enter 6 digit authentication code</p>
+                <form action="verify.php" method="post" data-validate novalidate>
+                    <label for="code">Code</label>
+                    <input id="code" name="code" type="text" required inputmode="numeric" maxlength="6" class="code">
+                    <p class="error" role="alert"></p>
+                    <button class="btn" type="submit">Verify</button>
+                </form>
+            </section>
+        </main>
+        <script src="js/main.js"></script>
+    </body>
+</html>

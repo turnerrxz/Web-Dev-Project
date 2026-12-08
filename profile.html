@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>User Profile | Community Portal</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="header">
+        <button class="menu-btn" aria-label="Toggle menu">&#9776;</button>
+        <a href="dashboard.html">&#8962; User Profile</a>
+        <a href="profile.html" aria-label="Profile">&#9786; Profile</a>
+    </header>
+    <div class="layout">
+        <nav class="sidebar" aria-label="Main">
+            <a href="dashboard.html">Home</a>
+            <a href="my-reports.html">Report</a>
+            <a href="financial-links.html">Financial Support</a>
+            <a href="contact.html">Contact Us</a>
+            <a href="login.html">Logout</a>
+        </nav>
+        <main class="content">
+            <section class="card">
+                <h2>User Profile</h2>
+                <form action="profile.php" method="post" data-validate novalidate>
+                    <label for="name">Name</label>
+                    <input id="name" name="name" type="text" required >
+                    <label for="address">Address</label>
+                    <input id="address" name="address" type="text" required >
+                    <label for="email">Email</label>
+                    <input id="email" name="email" type="email" required >
+                    <label for="username">Username</label>
+                    <input id="username" name="username" type="text" required >
+                    <p class("error" role("alert"></p>
+                    <button class("btn" type("submit">Update</button>
+                </form>
+                <p><a href("change-password.html">Change password</a></p>
+            </section>
+        </main>
+    </div>
+    <script src("js/main.js"></script>
+</body>
+</html>
