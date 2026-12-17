@@ -1,34 +1,37 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <title>Contact Us | Community Portal</title>
-        <link rel="stylesheet" href="css/style.css">
-    </head>
-    <body>
-        <header class="header">
-            <button class="menu-btn" aria-label="Toggle menu">&#9776;</button>
-            <a href="dashboard.html">&#8962; Contact Us</a>
-            <a href="profile.html" aria-label="Profile">&#9786; Profile</a>
-        </header>
-        <div class="layout">
-            <nav class="sidebar" aria-label="Main">
-                <a href="dashboard.html">Home</a>
-                <a href="my-reports.html">Report</a>
-                <a href="financial-links.html">Financial Support</a>
-                <a href="contact.html" class="active">Contact Us</a>
-                <a href="login.html">Logout</a>
-            </nav>
-            <main class="content">
-                <section class="card wide">
-                    <h2>Contact Us</h2>
-                    <img src="images/organisation.svg" alt="Organisation chart">
-                    <p><strong>Chief:</strong> Name here</p>
-                    <p>Email: example@email.com | Phone: 000-0000000</p>
-                </section>
-            </main>
-        </div>
-        <script src="js/main.js"></script>
-    </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Contact Us | ResiCare</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Gilda+Display&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="contact">
+<header class="hdr" id="hdr" style="background-color:#c5daffff">
+  <div class="wrap hdr-in">
+    <a class="logo" href="home.html" aria-label="ResiCare home" style="color:#14a4ab;text-align:start;direction:ltr;letter-spacing:-0.01em;font-size:24px;line-height:1.55;font-family:'YAFdJn7BSYQ,0'">
+      <img class="logo-img" src="assets/resicare-logo.webp" alt="ResiCare logo"><span>ResiCare</span>
+    </a>
+    <nav class="nav" id="nav" aria-label="Main">
+      <a href="home.html" data-r="home">Home</a>
+      <a href="report.html" data-r="report">Report Form</a>
+      <a href="financial.html" data-r="financial">Financial Support</a>
+      <a href="facilities.html" data-r="facilities">Facilities</a>
+      <a href="contact.html" data-r="contact">Contact Us</a>
+    </nav>
+    <div class="header-actions">
+      <a class="profile-btn" href="notification.html" data-r="notification" aria-label="Notifications about report status" id="notificationBtn"><span>Notification</span></a>
+      <a class="profile-btn" href="profile.html" data-r="profile" aria-label="Profile and account settings" id="profBtn"><span>Profile</span></a>
+    </div>
+    <button class="menu-btn" id="menuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+  </div>
+</header>
+<main id="app"></main>
+<footer style="background-color:#c5daffff"><div class="wrap foot-in"><div class="foot-meta"><span>© 2026 ResiCare · BIC20213 Group 9</span><a href="privacy.html">Privacy Policy</a></div></div></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<script src="js/main.js"></script>
+</body>
 </html>

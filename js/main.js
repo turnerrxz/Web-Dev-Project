@@ -1,102 +1,592 @@
-document.addEventListener("DOMContentLoaded", () => {
-  const API = "backend/api.php";
-  const menuButton = document.querySelector(".menu-btn");
-  const sidebar = document.querySelector(".sidebar");
-  if (menuButton && sidebar) menuButton.addEventListener("click", () => sidebar.classList.toggle("open"));
-  const currentPage = location.pathname.split("/").pop() || "index.html";
-  document.querySelectorAll(".sidebar a[href]").forEach(link => {
-    if (link.getAttribute("href") === currentPage) { link.classList.add("active"); link.setAttribute("aria-current", "page"); }
-  });
-  const message = (form, text, good=false) => {
-    const el = form.querySelector(".error");
-    if (el) { el.textContent = text; el.style.color = good ? "#18733b" : ""; }
-  };
-  async function request(data, method="POST") {
-    const options = { method, credentials: "same-origin" };
-    let url = API;
-    if (method === "GET") url += "?" + new URLSearchParams(data);
-    else if (data instanceof FormData) options.body = data;
-    else { options.headers = {"Content-Type":"application/x-www-form-urlencoded"}; options.body = new URLSearchParams(data); }
-    const response = await fetch(url, options);
-    const result = await response.json();
-    if (!response.ok || !result.ok) throw new Error(result.message || "Request failed.");
-    return result;
+
+/* ---------- icons ---------- */
+const I = {
+  wallet:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18"/><circle cx="16.5" cy="14.5" r="1.2"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  send:'<path d="M4 12l16-8-6 16-2-7z"/>',
+  upload:'<path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 7l9 6 9-6"/>',
+  phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a1 1 0 0 1-1 1A16 16 0 0 1 4 5a1 1 0 0 1 1-1z"/>',
+  pin:'<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  check:'<path d="M5 12.5l4.5 4.5L19 7"/>',
+  left:'<path d="M15 5l-7 7 7 7"/>',
+  right:'<path d="M9 5l7 7-7 7"/>',
+  ext:'<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3"/>',
+  logout:'<path d="M15 4h4v16h-4"/><path d="M10 8l-4 4 4 4M6 12h10"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  shield:'<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+  heart:'<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>'
+};
+const ic = (n, cls='') => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${cls}">${I[n]}</svg>`;
+
+/* ---------- content ---------- */
+const PROGRAMMES = [
+  {code:'MK', name:'MyKasih', tag:'Government aid portal',
+   desc:'The official MyKasih portal for government aid programmes, with eligibility information and the latest aid updates.',
+   url:'https://www.mykasih.com.my'},
+  {code:'MARA', name:'MARA Education Financing', tag:'Scholarships & education',
+   desc:'Explore MARA education financing and scholarship opportunities for eligible Malaysian students. Visit the official MARA website for current programmes, requirements and application details.',
+   url:'https://www.mara.gov.my/'},
+  {code:'BM', name:'BUDI MADANI', tag:'Fuel subsidy',
+   desc:'The official BUDI MADANI portal for the government\u2019s fuel subsidy programme, including registration and eligibility.',
+   url:'https://www.budimadani.gov.my'}
+];
+const user = {name:'Aisha Rahman', address:'No. 12, Jalan Setia 3, 50250 Kuala Lumpur', email:'aisha.rahman@example.com', username:'aisha.rahman', photo:null};
+
+/* ---------- helpers ---------- */
+const app = document.getElementById('app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt = b => b > 1048576 ? (b/1048576).toFixed(1)+' MB' : Math.max(1, Math.round(b/1024))+' KB';
+const initials = n => n.split(/\s+/).filter(Boolean).slice(0,2).map(w => w[0].toUpperCase()).join('');
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove('show'), 2800); }
+const f = (id, label, o = {}) => `<div class="field ${o.full?'full':''}">
+  <label for="${id}">${label}</label>
+  <input id="${id}" name="${id}" type="${o.type||'text'}" value="${esc(o.value||'')}" placeholder="${esc(o.ph||'')}" autocomplete="${o.ac||'off'}" ${o.extra||''}>
+  <div class="error" id="e-${id}" role="alert"></div></div>`;
+const sel = (id, label, opts, o = {}) => `<div class="field ${o.full?'full':''}">
+  <label for="${id}">${label}</label>
+  <select id="${id}" name="${id}">${opts.map((v,i) => `<option value="${esc(v)}">${i===0 ? 'Select one' : esc(v)}</option>`).join('')}</select>
+  <div class="error" id="e-${id}" role="alert"></div></div>`;
+const ta = (id, label, o = {}) => `<div class="field ${o.full?'full':''}">
+  <label for="${id}">${label}</label>
+  <textarea id="${id}" name="${id}" placeholder="${esc(o.ph||'')}"></textarea>
+  <div class="error" id="e-${id}" role="alert"></div></div>`;
+/* marks required fields; returns true when all pass */
+function validate(root, rules){
+  let ok = true, first = null;
+  for (const [id, msg] of Object.entries(rules)){
+    const el = root.querySelector('#' + id), err = root.querySelector('#e-' + id);
+    if (!el) continue;
+    const v = el.value.trim();
+    const bad = !v || (el.type === 'email' && !/^\S+@\S+\.\S+$/.test(v)) || (el.dataset.min && v.length < +el.dataset.min);
+    if (err) err.textContent = bad ? msg : '';
+    el.setAttribute('aria-invalid', bad ? 'true' : 'false');
+    if (bad){ ok = false; first = first || el; }
   }
-  const actions = { login:"login", signup:"signup", forgot:"forgot", report:"report-create", profile:"profile", "change-password":"change-password", financial:"financial" };
-  document.querySelectorAll("form[data-validate]").forEach(form => {
-    form.addEventListener("submit", async event => {
-      event.preventDefault();
-      message(form, "");
-      if (!form.reportValidity()) return;
-      const data = new FormData(form);
-      const editingReportId = form.dataset.demo === "report" ? new URLSearchParams(location.search).get("id") : null;
-      const action = form.dataset.demo === "report" && editingReportId ? "report-update" : actions[form.dataset.demo];
-      if (!action) return message(form, "This form is not connected to the backend.");
-      if (editingReportId) data.set("id", editingReportId);
-      data.set("action", action);
-      const button = form.querySelector('[type="submit"]');
-      if (button) button.disabled = true;
-      try {
-        const result = await request(data);
-        message(form, result.message || "Saved successfully.", true);
-        const destinations = {login:"dashboard.html",signup:"dashboard.html",forgot:"reset-sent.html",report:"my-reports.html",profile:"profile.html","change-password":"profile.html",financial:"financial-links.html"};
-        if (destinations[form.dataset.demo]) setTimeout(() => location.href = destinations[form.dataset.demo], 650);
-      } catch (error) { message(form, error.message); }
-      finally { if (button) button.disabled = false; }
+  if (first) first.focus();
+  return ok;
+}
+function fileList(root, inputId, listId){
+  const inp = root.querySelector('#' + inputId), list = root.querySelector('#' + listId), files = [];
+  const draw = () => list.innerHTML = files.map((x, i) => `<li>${ic('file')}<span class="name">${esc(x.name)}</span><small>${fmt(x.size)}</small><button type="button" class="link" data-rm="${i}">Remove</button></li>`).join('');
+  inp.addEventListener('change', () => { [...inp.files].forEach(x => files.push(x)); inp.value = ''; draw(); });
+  list.addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b){ files.splice(+b.dataset.rm, 1); draw(); } });
+}
+const go = r => { location.href = r + '.html'; };
+
+/* ---------- information board slider ---------- */
+function slider(root){
+  const viewport = root.querySelector('.viewport'), track = root.querySelector('.track');
+  const slides = [...track.children], dots = document.querySelector('#board .dots');
+  const GAP = 22;
+  let perView = 2, idx = 0, step = 0, count = 0, timer = null, hover = false;
+  const maxIdx = () => Math.max(0, slides.length - perView);
+
+  function size(){
+    perView = innerWidth < 640 ? 1 : 2;
+    const w = (viewport.clientWidth - 8 - GAP * (perView - 1)) / perView;
+    slides.forEach(s => { s.style.width = w + 'px'; s.style.marginRight = GAP + 'px'; });
+    step = w + GAP;
+    if (idx > maxIdx()) idx = 0;
+    dots.innerHTML = Array.from({length: maxIdx() + 1}, (_, i) => `<button type="button" aria-label="Show programme set ${i+1}"></button>`).join('');
+    [...dots.children].forEach((d, i) => d.addEventListener('click', () => { go2(i); restart(); }));
+    show(false);
+  }
+  function show(animate = true){
+    track.style.transition = animate ? '' : 'none';
+    track.style.transform = `translateX(${-idx * step}px)`;
+    [...dots.children].forEach((d, i) => d.classList.toggle('on', i === idx));
+    if (!animate) requestAnimationFrame(() => track.style.transition = '');
+  }
+  function go2(i){ idx = i; show(); }
+  function next(){ idx = idx >= maxIdx() ? 0 : idx + 1; show(); }
+  function prev(){ idx = idx <= 0 ? maxIdx() : idx - 1; show(); }
+  function restart(){ clearInterval(timer); if (!hover) timer = setInterval(next, 4500); }
+
+  root.querySelector('.next').addEventListener('click', () => { next(); restart(); });
+  root.querySelector('.prev').addEventListener('click', () => { prev(); restart(); });
+  root.addEventListener('mouseenter', () => { hover = true; clearInterval(timer); });
+  root.addEventListener('mouseleave', () => { hover = false; restart(); });
+  root.addEventListener('focusin', () => { hover = true; clearInterval(timer); });
+  root.addEventListener('focusout', () => { hover = false; restart(); });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (root.isConnected) size(); }, 120); });
+  size(); restart();
+  window._sliderStop = () => clearInterval(timer);
+}
+
+/* ---------- pages ---------- */
+function home(){
+  return `
+  <section class="hero"><div class="wrap hero-center"><div class="hero-board">
+    <span class="eyebrow">Property Maintenance and resident well-being</span>
+    <h1>Welcome to <span>ResiCare</span></h1>
+    <p class="sub" style="color:#737373;text-align:center;direction:ltr;font-size:22px;line-height:1.55;line-height:round(down, 1.55em, 1px);font-family:'YAFcf7zkXN0,0'"><canva-richtext style="display:contents"><span style="font-weight:600;font-kerning:normal">Your Gateway to Financial Assistance and Support.</span></canva-richtext></p>
+    <p class="desc">ResiCare is an online community portal that makes it easier for residents to stay connected with their community. Our goal is to give everyone a simple, friendly way to speak up, get support and stay informed.</p>
+    <div class="hero-actions">
+      <a class="btn cyan" href="#board" data-scroll="board">Explore Financial Assistance</a>
+      <a class="btn ghost" href="report.html">Submit a Report</a>
+    </div>
+  </div></div></section>
+
+  <section class="board band" id="board"><div class="wrap">
+    <h2 class="board-title reveal">Information Board</h2>
+    <p class="board-sub reveal" style="color:#5a6b82;text-align:center;direction:ltr;letter-spacing:0.035em;font-size:18px;line-height:1.55;line-height:round(down, 1.55em, 1px)"><canva-richtext style="display:contents"><span style="font-kerning:normal">Browse current notices and financial support information. S</span><span style="font-kerning:normal">t</span><span style="font-kerning:normal">ay upd</span><span style="font-kerning:normal">at</span><span style="font-kerning:normal">ed</span><span style="font-kerning:normal"> with</span><span style="font-kerning:normal"> </span><span style="font-kerning:normal">the la</span><span style="font-kerning:normal">test res</span><span style="font-kerning:normal">ident</span><span style="font-kerning:normal">ial announc</span><span style="font-kerning:normal">ement</span><span style="font-kerning:normal">s</span><span style="font-kerning:normal">.</span></canva-richtext></p>
+    <div class="slider reveal" id="boardSlider">
+      <button class="arrow prev" type="button" aria-label="Previous programme">${ic('left')}</button>
+      <div class="viewport"><div class="track">
+        <article class="prog notice-card">
+          <div class="prog-top">
+            <img class="board-logo notice-board-logo" src="assets/notice-logo.webp" alt="Important announcement">
+            <div><h3>Notice</h3><span class="tag">Important announcement</span></div>
+          </div>
+          <p class="notice-title">Water disruption notice</p>
+          <dl class="notice-info">
+            <div><dt>Date</dt><dd>Sunday, 20 December 2026</dd></div>
+            <div><dt>Time</dt><dd>10:00 am to 4:00 pm</dd></div>
+            <div><dt>Details</dt><dd>Scheduled pipe maintenance for Blocks A to C. Water supply will be off during this time. Please store water in advance.</dd></div>
+          </dl>
+        </article>
+        ${PROGRAMMES.map(p => `<article class="prog">
+          <div class="prog-top">
+            ${p.code === 'MK' ? `<img class="board-logo mykasih-board-logo" src="assets/mykasih-logo.webp" alt="MyKasih logo">` : p.code === 'MARA' ? `<img class="board-logo mara-board-logo" src="assets/mara-logo.webp" alt="MARA logo">` : `<img class="board-logo budi-board-logo" src="assets/budi-madani-logo.webp" alt="BUDI MADANI logo">`}
+            <div><h3>${p.name}</h3><span class="tag">${p.tag}</span></div>
+          </div>
+          <p>${p.desc}</p>
+          <a class="btn sm" href="${p.url}" target="_blank" rel="noopener noreferrer">Visit Website ${ic('ext')}</a>
+          <a class="stretch" href="${p.url}" target="_blank" rel="noopener noreferrer" aria-label="Open ${p.name} official website"></a>
+        </article>`).join('')}
+      </div></div>
+      <button class="arrow next" type="button" aria-label="Next programme">${ic('right')}</button>
+    </div>
+    <div class="dots"></div>
+  </div></section>
+`;
+}
+function report(){
+  return `
+  <div class="wrap page-top"><h1 style="font-size:40px">Submit a report</h1>
+    <p style="max-width:none">Describe the issue and attach any photos or videos that help us understand it.</p></div>
+  <section class="band" style="padding-top:28px"><div class="wrap" style="max-width:820px">
+    <div id="rep-form">
+      <form class="panel" id="repForm" novalidate>
+        <h3>Report details</h3><p class="sub">Fields marked with a missing value will be highlighted before you submit.</p>
+        <div class="form-grid">
+          ${f('rp-title','Report title or subject',{full:true, ph:'e.g. Broken streetlight near Block C'})}
+          <div class="field"><label for="rp-cat">Category</label>
+            <select id="rp-cat" name="rp-cat" class="canva-dropdown" required aria-describedby="e-rp-cat">
+              <option value="">Select one</option>
+              <option value="Maintenance">Maintenance</option>
+              <option value="Safety">Safety</option>
+              <option value="Health">Health</option>
+              <option value="Community">Community</option>
+              <option value="Other">Other</option>
+            </select>
+            <div class="error" id="e-rp-cat" role="alert"></div>
+          </div>
+          ${f('rp-loc','Location',{ph:'Block, unit or area'})}
+          ${ta('rp-desc','Report description',{full:true, ph:'Describe what happened, where it happened and when. Include anything that helps us act quickly.'})}
+        </div>
+        <div class="field"><span class="lbl">Image or video attachment</span>
+          <label class="drop" for="rp-files">
+            <span class="ci">${ic('upload')}</span><strong>Choose photos or videos</strong><span class="hint">JPG, PNG or MP4, up to 50 MB each</span>
+            <input id="rp-files" type="file" accept="image/*,video/*" multiple>
+          </label>
+          <ul class="files" id="rp-list"></ul>
+        </div>
+        <div class="actions"><button class="btn" type="submit">Submit report</button><a class="link" href="home.html">Cancel</a></div>
+      </form>
+    </div>
+    <section class="panel success" id="rep-done" hidden>
+      <div class="ok">${ic('check')}</div>
+      <h2>Report submitted</h2>
+      <p>Thank you. Your reference is <strong id="rep-ref"></strong>. We will be in touch by email.</p>
+      <div class="row"><a class="btn" href="home.html">Back to home</a><button class="btn ghost" type="button" id="rep-again">Submit another</button></div>
+    </section>
+  </div></section>`;
+}
+const FIN_PROGRAMMES = [
+  {name:'BUDI MADANI', cat:'Fuel subsidy', type:'Targeted fuel subsidy for eligible vehicle owners and registered smallholders.', who:'Eligible Malaysians, including private diesel-vehicle owners and registered small farmers. Conditions differ by category.', url:'https://www.budimadani.gov.my', img:'https://budidiesel.gov.my/images/Popup_BUDI_Madani_V6.png', alt:'Hand holding a green fuel nozzle at a petrol station'},
+  {name:'SARA (Sumbangan Asas Rahmah)', cat:'Cash aid', type:'Monthly credit linked to your MyKad for approved essential purchases.', who:'Approved Sumbangan Asas Rahmah (STR) recipients under the current scheme.', url:'https://sara.gov.my', img:'https://www.sara.gov.my/images/open-graph-sara2026.jpg', alt:'Hands exchanging Malaysian ringgit notes'},
+  {name:'MyKasih Foundation', cat:'Food aid', type:'Food aid programmes and support for the SARA scheme.', who:'Eligible low-income households. Selection depends on the programme.', url:'https://www.mykasih.com.my', img:'https://mykasih.com.my/wp-content/uploads/2026/10/MyKasih-LMS.png', alt:'Volunteer organising food donations at a community centre'},
+  {name:'PTPTN Student Loan', cat:'Education loan', type:'Repayable loan for higher education in approved courses.', who:'Malaysian students aged 45 or below in approved courses, subject to income and other conditions.', url:'https://www.ptptn.gov.my', img:'https://www.ptptn.gov.my/wp-content/uploads/2026/10/Banner-Portal-Belanjawan-2027-1024x569.jpeg', alt:'Two students studying together in a library'},
+  {name:'MARA Education Financing', cat:'Scholarship and loan', type:'Education loans for study in Malaysia and abroad.', who:'Eligible Bumiputera students in MARA-approved programmes.', url:'https://www.mara.gov.my', img:'https://mara.b-cdn.net/wp-content/uploads/2026/09/60ThnMARA_1500x630_pixel-portalMARA.jpg_edited-scaled.jpg', alt:'Students discussing a textbook in a university library'},
+  {name:'JPA Government Scholarship', cat:'Scholarship', type:'Government sponsorship for study, including some convertible loans.', who:'Eligible Malaysian students. Academic, income and study-level requirements vary by scheme.', url:'https://www.jpa.gov.my', img:'https://epelanggan.jpa.gov.my/images/imagedited/logo.png?v=2.0.1', fit:'contain', alt:'Jabatan Perkhidmatan Awam (JPA) logo'},
+  {name:'Khazanah Scholarship', cat:'Scholarship', type:'Funding for high-achieving students, including overseas study and leadership development.', who:'High-achieving students. Eligibility varies by award; the Global Scholarship is for Malaysians studying abroad.', url:'https://www.yayasankhazanah.com.my', img:'https://apply.yayasankhazanah.com.my/img/YK%20Master%20Brand%20Logo.png', fit:'contain', alt:'Students focused on studying in a university library'},
+  {name:'TEKUN Nasional', cat:'Business financing', type:'Repayable financing to start or grow a small business.', who:'Bumiputera entrepreneurs with qualifying businesses. Eligibility varies by scheme.', url:'https://www.tekun.gov.my', img:'https://www.tekun.gov.my/wp-content/uploads/2025/05/TEKUN-Banner-1536x895.png', alt:'Female shop owner turning her sign at a florist'},
+  {name:'JKM Child and Disability Aid', cat:'Welfare aid', type:'Welfare assistance for children and persons with disabilities.', who:'Eligible families caring for children, and eligible persons with disabilities or their carers, depending on the scheme.', url:'https://www.jkm.gov.my', img:'https://www.jkm.gov.my/images/01-Utama/slides/banner-oku.png', alt:'Parents helping their daughter with homework at home'},
+  {name:'PERKESO (SOCSO)', cat:'Social security', type:'Protection for employment injury and invalidity, with benefits set by each scheme.', who:'Covered employees and, under separate schemes, eligible self-employed people and housewives.', url:'https://www.perkeso.gov.my', img:'https://images.pexels.com/photos/37556455/pexels-photo-37556455.jpeg', alt:'Construction worker wearing a hard hat and reflective vest'}
+];
+function financial(){
+  return `
+  <div class="wrap page-top"><h1 style="font-size:40px">Financial support in Malaysia</h1>
+    <p style="max-width:none;white-space:nowrap">Ten government, scholarship and welfare programmes you can explore. Select Visit website to open the official site.</p></div>
+  <section class="band" style="padding-top:28px"><div class="wrap">
+    <div class="fs-grid">
+      ${FIN_PROGRAMMES.map(p => `<article class="fs-card card">
+        <div class="fs-img"><img src="${p.img}" alt="${esc(p.alt)}" loading="lazy" style="object-fit:${p.fit||'cover'}${p.fit ? ';padding:36px;box-sizing:border-box' : ''}"></div>
+        <div class="fs-body">
+          <span class="fs-cat">${p.cat}</span>
+          <h3>${p.name}</h3>
+          <p><b>Type of support:</b> ${p.type}</p>
+          <p><b>Who is eligible:</b> ${p.who}</p>
+          <a class="btn ghost sm" href="${p.url}" target="_blank" rel="noopener noreferrer">Visit website ${ic('ext')}</a>
+        </div>
+      </article>`).join('')}
+    </div>
+  </div></section>`;
+}
+function contact(){
+  const tel = n => 'tel:' + n.replace(/[^\d+]/g, '');
+  const person = (p, cls) => `<div class="org-node ${cls}">
+      <h3>${p.name}</h3>
+      <div class="role">${p.role}</div>
+      <div class="c"><a href="mailto:${p.email}">${p.email}</a><a href="${tel(p.phone)}">${p.phone}</a></div></div>`;
+  const ceo = {name:'Ahmad Nasihin Shaharudin', role:'Director (Chief Executive Officer)', email:'ahmad.nasihin@resicare.com.my', phone:'+60 3-2100 4500'};
+  const dirs = [
+    {name:'Iffa Irdiena Ismail', role:'Director, Operations', email:'iffa.irdiena@resicare.com.my', phone:'+60 3-2100 4511'},
+    {name:'Ain Akasyah Omar', role:'Director, Community Support', email:'ain.akasyah@resicare.com.my', phone:'+60 3-2100 4522'},
+    {name:'Muneswari A/P Jeyaraja', role:'Director, Finance and Admin', email:'muneswari.jeyaraja@resicare.com.my', phone:'+60 3-2100 4533'}
+  ];
+  const mgrs = [
+    {name:'Sawsan Ahmed Saed', role:'Manager, Operations', email:'sawsan.ahmed@resicare.com.my', phone:'+60 3-2100 4544'},
+    {name:'Jawharah Mutee Abdul Salaam', role:'Manager, Community Support', email:'jawharah.mutee@resicare.com.my', phone:'+60 3-2100 4555'},
+    {name:'Yahye Mohamed Elmi Ahmed', role:'Manager, Finance and Admin', email:'yahye.elmi@resicare.com.my', phone:'+60 3-2100 4566'}
+  ];
+  return `
+  <div class="wrap page-top"><h1 style="font-size:40px">Our management team</h1>
+    <p>Reach the right person, or write to us and our team will reply.</p></div>
+  <section class="band" style="padding-top:28px"><div class="wrap">
+    <div class="panel org-panel">
+      <h3>Organisation chart</h3><p class="sub">Select an email or phone number to contact that person directly.</p>
+      <div class="org">
+        <div class="org-row first">${person(ceo, 'chief')}</div>
+        <div class="org-row multi lvl2">${dirs.map(d => person(d, 'dir')).join('')}</div>
+        <div class="org-row multi">${mgrs.map(m => person(m, 'mgr')).join('')}</div>
+      </div>
+    </div>
+    <div class="contact-grid">
+      <a class="card ci-card" href="mailto:info@resicare.com.my"><div class="ic">${ic('mail')}</div><div><b>Email</b><span>info@resicare.com.my</span><div class="hint" style="margin-top:6px">We reply within 2 working days</div></div></a>
+      <a class="card ci-card" href="tel:+60321004000"><div class="ic">${ic('phone')}</div><div><b>Phone</b><span>+60 3-2100 4000</span><div class="hint" style="margin-top:6px">Mon to Fri, 9:00 am to 5:30 pm</div></div></a>
+      <div class="card ci-card"><div class="ic">${ic('pin')}</div><div><b>Office</b><span>Level 8, Menara Harmoni, 50450 Kuala Lumpur</span><div class="hint" style="margin-top:6px">Visits by appointment</div></div></div>
+    </div>
+  </div></section>`;
+}
+
+function facilities(){
+  const items = [
+    {name:'Swimming pool', icon:'🏊', hours:'10 a.m. - 10 p.m.', note:'Every day', video:'Pool.mp4'},
+    {name:'Gym', icon:'🏋️', hours:'10 a.m. - 10 p.m.', note:'Every day', video:'Gym.mp4'},
+    {name:'Games room', icon:'🎱', hours:'10 a.m. - 10 p.m.', note:'Every day', video:'Game.mp4'},
+    {name:'Playground', icon:'🛝', hours:'10 a.m. - 10 p.m.', note:'Every day', video:'Playground.mp4'},
+    {name:'BBQ area', icon:'♨️', hours:'10 a.m. - 10 p.m.', note:'Every day', video:'BBQ Area.mp4'}
+  ];
+  return `
+  <div class="wrap page-top"><h1>Facilities</h1>
+    <p>Find a convenient time to enjoy the shared spaces in your community.</p></div>
+  <section class="band canva-section" style="padding-top:28px"><div class="wrap">
+    <p class="notice canva-banner">Indicative operating hours. Please check with building management for current hours, closures and booking requirements.</p>
+    <div class="facilities-grid canva-list">${items.map((item, index) => `
+      <article id="facility-${index + 1}" class="card facility-card canva-card">
+        <div class="facility-icon" aria-hidden="true">${item.icon}</div>
+        <div><h2>${item.name}</h2><p><strong>Operating hours:</strong> ${item.hours}</p><p>${item.note}</p></div>
+      </article>`).join('')}</div>
+    <section id="facilities-video" class="panel facility-video canva-panel" aria-labelledby="facilities-video-title">
+      <h2 id="facilities-video-title">Facilities video tour</h2>
+      <p class="sub">Take a look at the shared facilities available in the community.</p>
+      <div class="facility-video-grid">
+        ${items.map(item => `
+          <article class="facility-video-card">
+            <h3>${item.name}</h3>
+            <p class="facility-hours"><strong>Operation hours:</strong> 10 a.m. - 10 p.m. every day</p>
+            <video controls playsinline preload="metadata" aria-label="${item.name} facilities video">
+              <source src="assets/${item.video}" type="video/mp4">
+              Your browser does not support HTML video.
+            </video>
+          </article>`).join('')}
+      </div>
+    </section>
+  </div></section>`;
+}
+
+function notification(){
+  return `
+  <div class="wrap page-top"><h1 style="font-size:40px">Notifications</h1>
+    <p>Check here for updates about the status of your Report Form.</p></div>
+  <section class="band canva-section" style="padding-top:28px"><div class="wrap notification-panel">
+    <div class="panel notification-empty canva-panel"><div class="ic" aria-hidden="true">${ic('mail')}</div><div>
+      <h2>No report status updates yet</h2>
+      <p>When a report status update is available, it will appear here. For help with an existing report, contact the team and include your reference number.</p>
+      <a class="btn ghost canva-button" href="contact.html">Contact Us</a>
+    </div></div>
+  </div></section>`;
+}
+function profile(){
+  return `
+  <div class="wrap page-top"><h1 style="font-size:40px">Your profile</h1>
+    <p>Keep your details up to date so we can reach you about your reports and applications.</p></div>
+  <section class="band" style="padding-top:28px"><div class="wrap profile">
+    <aside class="panel" style="margin-top:0">
+      <div class="who">
+        <div class="avatar" id="avatar">${user.photo ? `<img src="${user.photo}" alt="Profile picture">` : initials(user.name)}</div>
+        <h2>${esc(user.name)}</h2><p>@${esc(user.username)}</p>
+      </div>
+      <div class="side-btns">
+        <label class="btn ghost" style="cursor:pointer">${ic('camera')}Change picture<input id="photo" type="file" accept="image/*" hidden></label>
+        <a class="btn ghost" href="password.html">${ic('key')}Change Password</a>
+        <a class="btn danger-ghost" href="login.html" id="logout">${ic('logout')}Log out</a>
+      </div>
+      <div class="kv"><div><span>Reports submitted</span><span>2</span></div><div><span>Applications</span><span>1</span></div></div>
+    </aside>
+    <form class="panel" id="profForm" novalidate style="margin-top:0">
+      <h3>Account details</h3><p class="sub">Update your information below.</p>
+      <div class="form-grid">
+        ${f('pr-name','Full name',{value:user.name, ac:'name', full:true})}
+        ${f('pr-addr','Address',{value:user.address, ac:'street-address', full:true})}
+        ${f('pr-email','Email',{type:'email', value:user.email, ac:'email'})}
+        ${f('pr-user','Username',{value:user.username, ac:'username'})}
+      </div>
+      <div class="actions"><button class="btn" type="submit">Update Profile</button></div>
+    </form>
+  </div></section>`;
+}
+function password(){
+  return `
+  <div class="wrap page-top"><span class="eyebrow">Account security</span><h1 style="font-size:40px">Change password</h1>
+    <p>Choose a new password with at least 8 characters.</p></div>
+  <section class="band" style="padding-top:28px"><div class="wrap" style="max-width:640px">
+    <form class="panel" id="pwForm" novalidate>
+      <div class="form-grid">
+        ${f('pw-new','New Password',{type:'password', ph:'At least 8 characters', extra:'data-min="8"', ac:'new-password', full:true})}
+        ${f('pw-re','Re-enter Password',{type:'password', ph:'Type the new password again', ac:'new-password', full:true})}
+      </div>
+      <div class="actions"><button class="btn" type="submit">Save</button><a class="link" href="profile.html">Cancel</a></div>
+    </form>
+  </div></section>`;
+}
+function signup(){
+  return `<div class="auth"><div class="auth-card">
+    <div class="auth-badge">${ic('user')}</div>
+    <h1>Create your account</h1>
+    <p>Register once to submit reports and apply for financial support.</p>
+    <form id="suForm" novalidate>
+      ${f('su-name','Name',{ph:'Your full name', ac:'name'})}
+      ${f('su-addr','Address',{ph:'Street, area, postcode and city', ac:'street-address'})}
+      ${f('su-email','Email',{type:'email', ph:'name@example.com', ac:'email'})}
+      ${f('su-user','Username',{ph:'Choose a username', ac:'username'})}
+      ${f('su-pass','Password',{type:'password', ph:'At least 8 characters', extra:'data-min="8"', ac:'new-password'})}
+      <button class="btn" type="submit">Sign Up</button>
+    </form>
+    <p class="foot">Already have an account? <a class="link" href="login.html">Log in</a></p>
+  </div></div>`;
+}
+function login(){
+  return `<div class="auth"><div class="auth-card">
+    <div class="auth-brand"><img class="auth-logo canva-image" src="assets/resicare-logo.webp" alt="ResiCare circular house logo" width="144" height="144"><div class="auth-wordmark" style="font-family:'YAFdJn7BSYQ,0';color:#14a4ab;font-weight:800;font-size:28px;letter-spacing:-0.01em;line-height:1.2">ResiCare</div></div>
+    <h1>Log in</h1>
+    <p>Welcome back. Log in to manage your reports and applications.</p>
+    <form id="loForm" novalidate>
+      ${f('lo-user','Username',{ph:'Your username', ac:'username'})}
+      ${f('lo-pass','Password',{type:'password', ph:'Your password', ac:'current-password'})}
+      <div class="row-link"><a class="link" href="forgot.html">Forgot Password?</a></div>
+      <button class="btn" type="submit">Login</button>
+    </form>
+    <p class="foot">New to ResiCare? <a class="link" href="signup.html">Create an account</a></p>
+  </div></div>`;
+}
+function auth(){
+  const boxes = [0,1,2,3,4,5].map(i => `<input type="text" inputmode="numeric" maxlength="1" autocomplete="one-time-code" aria-label="Digit ${i+1}" data-otp="${i}">`).join('');
+  return `<div class="auth"><div class="auth-card" style="text-align:center">
+    <div class="auth-badge" style="margin-left:auto;margin-right:auto">${ic('mail')}</div>
+    <h1>Authentication code</h1>
+    <p>Please enter 6-digit authentication code.</p>
+    <form id="otpForm" novalidate>
+      <div class="otp" id="otp">${boxes}</div>
+      <div class="otp-err error" id="e-otp" role="alert"></div>
+      <button class="btn cyan" type="submit">Verify and continue</button>
+    </form>
+    <p class="foot">Didn\u2019t get a code? <button class="link" type="button" id="resend">Resend code</button></p>
+  </div></div>`;
+}
+function forgot(){
+  return `<div class="auth"><div class="auth-card">
+    <div class="auth-brand"><img class="auth-logo canva-image" src="assets/resicare-logo.webp" alt="ResiCare circular house logo" width="144" height="144"><div class="auth-wordmark" style="font-family:'YAFdJn7BSYQ,0';color:#14a4ab;font-weight:800;font-size:28px;letter-spacing:-0.01em;line-height:1.2">ResiCare</div></div>
+    <h1>Forgot password</h1>
+    <p>Enter your email and we will send you a reset link.</p>
+    <div id="fp-step">
+      <form id="fpForm" novalidate>
+        ${f('fp-email','Email',{type:'email', ph:'name@example.com', ac:'email'})}
+        <button class="btn" type="submit">Send Reset Link</button>
+      </form>
+    </div>
+    <div id="fp-done" hidden>
+      <div class="notice">${ic('check')}<div><b>Please check your inbox for the reset link.</b><div class="muted" id="fp-to" style="margin-top:4px;font-size:15px"></div></div></div>
+      <a class="btn ghost" href="login.html">Back to login</a>
+    </div>
+    <p class="foot"><a class="link" href="login.html">Back to login</a></p>
+  </div></div>`;
+}
+
+function privacy(){
+  const block = (t, b) => `<h3 style="margin-bottom:8px">${t}</h3><p class="muted" style="margin-bottom:24px">${b}</p>`;
+  return `
+  <div class="wrap page-top"><h1 style="font-size:40px">Privacy Policy</h1>
+    <p>How ResiCare looks after the information you give us.</p></div>
+  <section class="band" style="padding-top:28px"><div class="wrap" style="max-width:820px"><div class="panel">
+    ${block('What we collect', 'The details you enter when you create an account, submit a report, apply for financial support or update your profile, such as your name, address, email and documents you upload.')}
+    ${block('How we use it', 'We use your information only to manage your account, review your reports and applications, and contact you about them.')}
+    ${block('Who can see it', 'Only ResiCare staff who handle your request can see your information. We do not sell it or share it for marketing.')}
+    ${block('Your choices', 'You can update your details or change your password from your profile at any time. To ask for your information to be removed, contact us through the Contact Us page.')}
+  </div></div></section>`;
+}
+
+/* ---------- binding ---------- */
+const bind = {
+  home(root){
+    const items = document.querySelectorAll('#board .reveal');
+    if ('IntersectionObserver' in window){
+      const io = new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting){ en.target.classList.add('in'); io.unobserve(en.target); } }), {threshold: .15});
+      items.forEach(el => io.observe(el));
+    } else items.forEach(el => el.classList.add('in'));
+    root.querySelectorAll('[data-scroll]').forEach(a => a.addEventListener('click', e => {
+      e.preventDefault();
+      document.getElementById(a.dataset.scroll).scrollIntoView({behavior:'smooth', block:'start'});
+    }));
+    const s = root.querySelector('#boardSlider');
+    slider(s);
+  },
+  report(root){
+    fileList(root, 'rp-files', 'rp-list');
+    const category = root.querySelector('#rp-cat');
+    category.addEventListener('change', () => {
+      root.querySelector('#e-rp-cat').textContent = category.value ? '' : 'Please choose a category';
+      category.setAttribute('aria-invalid', String(!category.value));
     });
-  });
-  // If the report form is opened with ?id=..., load that report for editing.
-  const reportForm = document.querySelector('form[data-demo="report"]');
-  if (reportForm) {
-    const editId = new URLSearchParams(location.search).get("id");
-    if (editId) {
-      const submitButton = document.getElementById("report-submit");
-      if (submitButton) submitButton.textContent = "Update Report";
-      const heading = reportForm.closest("section")?.querySelector("h2");
-      if (heading) heading.textContent = "Edit Report";
-      request({action:"report-get", id:editId}, "GET").then(({report}) => {
-        reportForm.elements.namedItem("id").value = report.id;
-        reportForm.elements.namedItem("title").value = report.title;
-        reportForm.elements.namedItem("description").value = report.description;
-        const mediaLabel = reportForm.querySelector('label[for="media"]');
-        if (mediaLabel && report.attachment) {
-          const note = document.createElement("small");
-          note.textContent = "Current attachment: " + report.attachment + " (choose a new file only if you want to add one; existing attachment is retained).";
-          mediaLabel.insertAdjacentElement("afterend", note);
-        }
-      }).catch(error => {
-        message(reportForm, error.message);
-        const submitButton = document.getElementById("report-submit");
-        if (submitButton) submitButton.disabled = true;
+    root.querySelector('#repForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const ok = validate(e.target, {'rp-title':'Please enter a title for your report', 'rp-desc':'Please describe the issue'});
+      const cat = e.target.querySelector('#rp-cat');
+      const catOk = !!cat.value;
+      e.target.querySelector('#e-rp-cat').textContent = catOk ? '' : 'Please choose a category';
+      cat.setAttribute('aria-invalid', String(!catOk));
+      if (!ok || !catOk){ if (ok) cat.focus(); return; }
+      root.querySelector('#rep-ref').textContent = 'RPT-' + new Date().getFullYear() + '-' + String(Math.floor(100 + Math.random()*900));
+      root.querySelector('#rep-form').hidden = true;
+      root.querySelector('#rep-done').hidden = false;
+      window.scrollTo({top:0, behavior:'smooth'});
+    });
+    root.querySelector('#rep-again').addEventListener('click', () => { go('report'); });
+  },
+  profile(root){
+    root.querySelector('#photo').addEventListener('change', e => {
+      const file = e.target.files[0]; if (!file) return;
+      user.photo = URL.createObjectURL(file);
+      toast('Picture updated. Select Update Profile to save.');
+      render();
+    });
+    root.querySelector('#profForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!validate(e.target, {'pr-name':'Please enter your full name', 'pr-addr':'Please enter your address', 'pr-email':'Please enter a valid email address', 'pr-user':'Please enter a username'})) return;
+      Object.assign(user, {
+        name: e.target.querySelector('#pr-name').value.trim(),
+        address: e.target.querySelector('#pr-addr').value.trim(),
+        email: e.target.querySelector('#pr-email').value.trim(),
+        username: e.target.querySelector('#pr-user').value.trim()
       });
-    }
-  }
-  // Load signed-in user's profile and welcome message.
-  if (["dashboard.html","profile.html"].includes(currentPage)) {
-    request({action:"me"}, "GET").then(({user}) => {
-      const welcome = document.getElementById("welcome-message"); if (welcome) welcome.textContent = `Welcome, ${user.name}.`;
-      const form = document.querySelector('form[data-demo="profile"]');
-      if (form) Object.entries(user).forEach(([key,value]) => { const field=form.elements.namedItem(key); if(field) field.value=value; });
-    }).catch(() => { location.href = "login.html"; });
-  }
-  // Fetch and render reports owned by the current user.
-  const tbody = document.getElementById("reports-body");
-  if (tbody) request({action:"reports"}, "GET").then(({reports}) => {
-    tbody.replaceChildren();
-    if (!reports.length) { const tr=document.createElement("tr"); const td=document.createElement("td"); td.colSpan=4; td.textContent="You have not submitted any reports."; tr.append(td); tbody.append(tr); return; }
-    reports.forEach(report => {
-      const tr=document.createElement("tr");
-      [report.title,report.date,report.status].forEach(value => { const td=document.createElement("td");td.textContent=value;tr.append(td); });
-      const actions=document.createElement("td");
-      const edit=document.createElement("a");edit.className="btn small";edit.textContent="Edit";
-      edit.href = `report.html?id=${encodeURIComponent(report.id)}`;
-      const del=document.createElement("button");del.className="btn small danger";del.textContent="Delete";
-      del.addEventListener("click",async()=>{if(!confirm("Delete this report permanently?"))return;try{await request({action:"report-delete",id:report.id});location.reload();}catch(e){alert(e.message);}});
-      actions.append(edit," ",del);tr.append(actions);tbody.append(tr);
+      toast('Your profile has been updated.');
+      render();
     });
-  }).catch(error => { tbody.textContent=error.message; });
-  // Logout links end the PHP session before returning to login.
-  document.querySelectorAll('.sidebar a[href="login.html"]').forEach(link => link.addEventListener("click", async event => {
-    event.preventDefault(); try { await request({action:"logout"}); } finally { location.href="login.html"; }
-  }));
+    root.querySelector('#logout').addEventListener('click', () => toast('You have logged out.'));
+  },
+  password(root){
+    root.querySelector('#pwForm').addEventListener('submit', e => {
+      e.preventDefault();
+      const fm = e.target, a = fm.querySelector('#pw-new'), b = fm.querySelector('#pw-re');
+      const ea = fm.querySelector('#e-pw-new'), eb = fm.querySelector('#e-pw-re');
+      ea.textContent = a.value.length < 8 ? 'Password must be at least 8 characters' : '';
+      eb.textContent = !b.value ? 'Please re-enter your password' : (a.value !== b.value ? 'Passwords do not match' : '');
+      a.setAttribute('aria-invalid', String(!!ea.textContent));
+      b.setAttribute('aria-invalid', String(!!eb.textContent));
+      if (ea.textContent || eb.textContent){ (ea.textContent ? a : b).focus(); return; }
+      toast('Your password has been changed.');
+      go('profile');
+    });
+  },
+  signup(root){
+    root.querySelector('#suForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!validate(e.target, {'su-name':'Please enter your name', 'su-addr':'Please enter your address', 'su-email':'Please enter a valid email address', 'su-user':'Please choose a username', 'su-pass':'Password must be at least 8 characters'})) return;
+      toast('Account created. Please log in.');
+      go('login');
+    });
+  },
+  login(root){
+    root.querySelector('#loForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!validate(e.target, {'lo-user':'Please enter your username', 'lo-pass':'Please enter your password'})) return;
+      go('auth');
+    });
+  },
+  auth(root){
+    const cells = [...root.querySelectorAll('[data-otp]')];
+    const fill = (start, digits) => { [...digits].forEach((d, k) => { if (cells[start+k]) cells[start+k].value = d; }); cells[Math.min(start + digits.length, 5)].focus(); };
+    cells.forEach((c, i) => {
+      c.addEventListener('input', () => {
+        const d = c.value.replace(/\D/g, '');
+        if (d.length > 1){ fill(i, d); return; }
+        c.value = d;
+        if (d && i < 5) cells[i+1].focus();
+        root.querySelector('#e-otp').textContent = '';
+      });
+      c.addEventListener('keydown', e => {
+        if (e.key === 'Backspace' && !c.value && i > 0){ cells[i-1].value = ''; cells[i-1].focus(); }
+        if (e.key === 'ArrowLeft' && i > 0) cells[i-1].focus();
+        if (e.key === 'ArrowRight' && i < 5) cells[i+1].focus();
+      });
+      c.addEventListener('paste', e => { e.preventDefault(); fill(i, (e.clipboardData.getData('text')||'').replace(/\D/g, '')); });
+    });
+    cells[0].focus();
+    root.querySelector('#otpForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (cells.some(c => !c.value)){ root.querySelector('#e-otp').textContent = 'Please enter all 6 digits.'; cells.find(c => !c.value).focus(); return; }
+      toast('Welcome back to ResiCare.');
+      go('home');
+    });
+    root.querySelector('#resend').addEventListener('click', () => toast('A new code has been sent to your email.'));
+  },
+  forgot(root){
+    root.querySelector('#fpForm').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!validate(e.target, {'fp-email':'Please enter a valid email address'})) return;
+      root.querySelector('#fp-to').textContent = 'Sent to ' + root.querySelector('#fp-email').value.trim();
+      root.querySelector('#fp-step').hidden = true;
+      root.querySelector('#fp-done').hidden = false;
+    });
+  }
+};
+const pages = {home, report, financial, facilities, contact, notification, profile, password, signup, login, auth, forgot, privacy};
+const titles = {home:'ResiCare', report:'Report Form', financial:'Financial Support', facilities:'Facilities', contact:'Contact Us', notification:'Notifications', profile:'Profile', password:'Change Password', signup:'Sign Up', login:'Log in', auth:'Authentication', forgot:'Forgot Password', privacy:'Privacy Policy'};
+
+function render(){
+  const name = document.body.dataset.page || 'home';
+  const page = pages[name] ? name : 'home';
+  document.body.classList.toggle('notification-view', page === 'notification');
+  if (window._sliderStop) window._sliderStop();
+  app.innerHTML = pages[page]();
+  if (bind[page]) bind[page](app);
+  document.title = titles[page] + ' | ResiCare';
+  document.querySelectorAll('[data-r]').forEach(a => {
+    const on = a.dataset.r === page;
+    if (a.closest('.nav')) a.classList.toggle('active', on);
+    if (a.id === 'profBtn' || a.id === 'notificationBtn') a.classList.toggle('on', on);
+  });
+  document.getElementById('hdr').classList.remove('open');
+  document.getElementById('menuBtn').setAttribute('aria-expanded', 'false');
+}
+document.getElementById('menuBtn').addEventListener('click', () => {
+  const h = document.getElementById('hdr'), open = h.classList.toggle('open');
+  document.getElementById('menuBtn').setAttribute('aria-expanded', String(open));
 });
+render();
