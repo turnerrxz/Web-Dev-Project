@@ -34,7 +34,7 @@ const PROGRAMMES = [
    desc:'The official BUDI MADANI portal for the government\u2019s fuel subsidy programme, including registration and eligibility.',
    url:'https://www.budimadani.gov.my'}
 ];
-const user = {name:'Aisha Rahman', address:'No. 12, Jalan Setia 3, 50250 Kuala Lumpur', email:'aisha.rahman@example.com', username:'aisha.rahman', photo:null};
+let user = {name:'', address:'', email:'', username:'', photo:null, report_count:0};
 
 /* ---------- helpers ---------- */
 const app = document.getElementById('app');
@@ -74,6 +74,7 @@ function fileList(root, inputId, listId){
   const draw = () => list.innerHTML = files.map((x, i) => `<li>${ic('file')}<span class="name">${esc(x.name)}</span><small>${fmt(x.size)}</small><button type="button" class="link" data-rm="${i}">Remove</button></li>`).join('');
   inp.addEventListener('change', () => { [...inp.files].forEach(x => files.push(x)); inp.value = ''; draw(); });
   list.addEventListener('click', e => { const b = e.target.closest('[data-rm]'); if (b){ files.splice(+b.dataset.rm, 1); draw(); } });
+  return files;
 }
 const go = r => { location.href = r + '.html'; };
 
@@ -202,8 +203,8 @@ function report(){
     <section class="panel success" id="rep-done" hidden>
       <div class="ok">${ic('check')}</div>
       <h2>Report submitted</h2>
-      <p>Thank you. Your reference is <strong id="rep-ref"></strong>. We will be in touch by email.</p>
-      <div class="row"><a class="btn" href="home.html">Back to home</a><button class="btn ghost" type="button" id="rep-again">Submit another</button></div>
+      <p>Thank you. Your reference is <strong id="rep-ref"></strong>. Track your report in My Reports.</p>
+      <div class="row"><a class="btn" href="my-reports.html">My Reports</a><button class="btn ghost" type="button" id="rep-again">Submit another</button></div>
     </section>
   </div></section>`;
 }
@@ -326,11 +327,11 @@ function notification(){
 function profile(){
   return `
   <div class="wrap page-top"><h1 style="font-size:40px">Your profile</h1>
-    <p>Keep your details up to date so we can reach you about your reports and applications.</p></div>
+    <p>Keep your details up to date so we can reach you about your reports.</p></div>
   <section class="band" style="padding-top:28px"><div class="wrap profile">
     <aside class="panel" style="margin-top:0">
       <div class="who">
-        <div class="avatar" id="avatar">${user.photo ? `<img src="${user.photo}" alt="Profile picture">` : initials(user.name)}</div>
+        <div class="avatar" id="avatar">${user.photo ? `<img src="${esc(user.photo)}" alt="Profile picture">` : initials(user.name)}</div>
         <h2>${esc(user.name)}</h2><p>@${esc(user.username)}</p>
       </div>
       <div class="side-btns">
@@ -338,7 +339,7 @@ function profile(){
         <a class="btn ghost" href="password.html">${ic('key')}Change Password</a>
         <a class="btn danger-ghost" href="login.html" id="logout">${ic('logout')}Log out</a>
       </div>
-      <div class="kv"><div><span>Reports submitted</span><span>2</span></div><div><span>Applications</span><span>1</span></div></div>
+      <div class="kv"><div><span>Reports submitted</span><span>${esc(user.report_count)}</span></div></div><a class="btn ghost" href="my-reports.html">My Reports</a>
     </aside>
     <form class="panel" id="profForm" novalidate style="margin-top:0">
       <h3>Account details</h3><p class="sub">Update your information below.</p>
@@ -359,6 +360,7 @@ function password(){
   <section class="band" style="padding-top:28px"><div class="wrap" style="max-width:640px">
     <form class="panel" id="pwForm" novalidate>
       <div class="form-grid">
+        ${f('pw-current','Current Password',{type:'password', ac:'current-password', full:true})}
         ${f('pw-new','New Password',{type:'password', ph:'At least 8 characters', extra:'data-min="8"', ac:'new-password', full:true})}
         ${f('pw-re','Re-enter Password',{type:'password', ph:'Type the new password again', ac:'new-password', full:true})}
       </div>
@@ -370,7 +372,7 @@ function signup(){
   return `<div class="auth"><div class="auth-card">
     <div class="auth-badge">${ic('user')}</div>
     <h1>Create your account</h1>
-    <p>Register once to submit reports and apply for financial support.</p>
+    <p>Register once to submit and track reports.</p>
     <form id="suForm" novalidate>
       ${f('su-name','Name',{ph:'Your full name', ac:'name'})}
       ${f('su-addr','Address',{ph:'Street, area, postcode and city', ac:'street-address'})}
@@ -386,7 +388,7 @@ function login(){
   return `<div class="auth"><div class="auth-card">
     <div class="auth-brand"><img class="auth-logo canva-image" src="assets/resicare-logo.webp" alt="ResiCare circular house logo" width="144" height="144"><div class="auth-wordmark" style="font-family:'YAFdJn7BSYQ,0';color:#14a4ab;font-weight:800;font-size:28px;letter-spacing:-0.01em;line-height:1.2">ResiCare</div></div>
     <h1>Log in</h1>
-    <p>Welcome back. Log in to manage your reports and applications.</p>
+    <p>Welcome back. Log in to manage your reports.</p>
     <form id="loForm" novalidate>
       ${f('lo-user','Username',{ph:'Your username', ac:'username'})}
       ${f('lo-pass','Password',{type:'password', ph:'Your password', ac:'current-password'})}
@@ -443,6 +445,178 @@ function privacy(){
 }
 
 /* ---------- binding ---------- */
+
+/* ---------- PHP integration ---------- */
+let csrfToken = '';
+let limits = {upload_limit: 2 * 1048576, total_upload_limit: 8 * 1048576, max_files: 5};
+
+async function api(action, values = {}, method = 'POST') {
+  let url = 'backend/api.php';
+  const options = {method, credentials: 'same-origin', cache: 'no-store'};
+  if (method === 'GET') {
+    url += '?' + new URLSearchParams({action, ...values});
+  } else {
+    const body = values instanceof FormData ? values : new FormData();
+    if (!(values instanceof FormData)) {
+      Object.entries(values).forEach(([key, value]) => body.append(key, value));
+    }
+    body.set('action', action);
+    options.body = body;
+    options.headers = {'X-CSRF-Token': csrfToken};
+  }
+  const response = await fetch(url, options);
+  let result;
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error('The server returned an unexpected response. Open the site through XAMPP and check the PHP configuration.');
+  }
+  if (!response.ok || !result.ok) {
+    const error = new Error(result.message || 'The request failed.');
+    error.status = response.status;
+    throw error;
+  }
+  if (result.csrf) csrfToken = result.csrf;
+  return result;
+}
+
+function formMessage(form, message) {
+  let output = form.querySelector('.backend-message');
+  if (!output) {
+    output = document.createElement('p');
+    output.className = 'error backend-message';
+    output.setAttribute('role', 'alert');
+    form.append(output);
+  }
+  output.textContent = message;
+}
+
+async function submitTask(form, task) {
+  const button = form.querySelector('[type="submit"]');
+  if (button.disabled) return;
+  button.disabled = true;
+  formMessage(form, '');
+  try {
+    await task();
+  } catch (error) {
+    formMessage(form, error.message);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function reportFileLinks(report, editable = false) {
+  const files = report.attachments.map(file => `<li>
+    <a href="${esc(file.url)}" target="_blank" rel="noopener">${esc(file.original_name)}</a>
+    <small>${fmt(file.size_bytes)}</small>
+    ${editable ? `<label><input type="checkbox" name="remove_attachments[]" value="${esc(file.id)}"> Remove</label>` : ''}
+  </li>`).join('');
+  const legacy = report.legacy_attachment
+    ? `<li><a href="${esc(report.legacy_attachment)}" target="_blank" rel="noopener">Original attachment</a></li>` : '';
+  return files || legacy ? `<ul class="stored-files">${files}${legacy}</ul>` : '<p class="muted">No attachments.</p>';
+}
+
+function reportsPage(title, description) {
+  return `<div class="wrap page-top"><h1>${title}</h1><p>${description}</p></div>
+    <section class="band"><div class="wrap">
+      <div class="report-toolbar">
+        <label>Search reports<input type="search" id="report-search" placeholder="Title, reference or location"></label>
+        <label>Status<select id="report-status"><option value="">All statuses</option>
+          ${['Pending','In Progress','Resolved','Rejected'].map(status => `<option>${status}</option>`).join('')}
+        </select></label>
+        <a class="btn" href="report.html">New report</a>
+      </div>
+      <p id="report-message" role="status"></p>
+      <div id="report-records" aria-live="polite">Loading reports…</div>
+    </div></section>`;
+}
+
+function myreports() {
+  return reportsPage('My Reports', 'View, edit and track the reports you have submitted.');
+}
+
+function admin() {
+  return reportsPage('Report Administration', 'Review resident reports, open attachments and update their status.');
+}
+
+function reportCard(report, isAdmin) {
+  return `<article class="panel report-record">
+    <div class="report-heading"><div><small>${esc(report.reference)}</small><h2>${esc(report.title)}</h2></div>
+      <span class="status-pill">${esc(report.status)}</span></div>
+    <p class="muted">${esc(report.category)} · ${esc(report.location || 'Location not specified')} · ${esc(report.created_at)}</p>
+    ${isAdmin ? `<p>Submitted by ${esc(report.owner_name)} (${esc(report.owner_email)})</p>` : ''}
+    <p class="report-description">${esc(report.description)}</p>
+    <details><summary>Attachments (${report.attachments.length + (report.legacy_attachment ? 1 : 0)})</summary>
+      ${reportFileLinks(report)}</details>
+    ${isAdmin ? `<form class="admin-status-form" data-id="${esc(report.id)}" data-version="${esc(report.version)}">
+      <label>Status<select name="status" aria-label="Status for ${esc(report.reference)}">
+        ${['Pending','In Progress','Resolved','Rejected'].map(status => `<option ${status === report.status ? 'selected' : ''}>${status}</option>`).join('')}
+      </select></label>
+      <label>Update note (optional)<textarea name="note" maxlength="1000" aria-label="Update note for ${esc(report.reference)}"></textarea></label>
+      <button class="btn" type="submit">Save status</button>
+    </form>` : `<div class="actions"><a class="btn ghost" href="report.html?id=${encodeURIComponent(report.id)}">Edit</a></div>`}
+    <button class="btn danger-ghost delete-report" type="button" data-id="${esc(report.id)}">Delete report</button>
+  </article>`;
+}
+
+async function loadReportList(root, isAdmin) {
+  const container = root.querySelector('#report-records');
+  const result = await api(isAdmin ? 'admin-reports' : 'reports', {}, 'GET');
+  const search = root.querySelector('#report-search');
+  const status = root.querySelector('#report-status');
+  const draw = () => {
+    const text = search.value.trim().toLowerCase();
+    const reports = result.reports.filter(report =>
+      (!status.value || report.status === status.value) &&
+      [report.title, report.reference, report.location, report.owner_name || '']
+        .join(' ').toLowerCase().includes(text)
+    );
+    container.innerHTML = reports.length
+      ? reports.map(report => reportCard(report, isAdmin)).join('')
+      : '<div class="panel"><p>No matching reports.</p></div>';
+    root.querySelector('#report-message').textContent = `${reports.length} report(s)`;
+    container.querySelectorAll('.delete-report').forEach(button => {
+      button.addEventListener('click', async () => {
+        if (!confirm('Permanently delete this report and its attachments?')) return;
+        button.disabled = true;
+        try {
+          await api('report-delete', {id: button.dataset.id});
+          await loadReportList(root, isAdmin);
+        } catch (error) {
+          root.querySelector('#report-message').textContent = error.message;
+          button.disabled = false;
+        }
+      });
+    });
+    container.querySelectorAll('.admin-status-form').forEach(form => {
+      form.addEventListener('submit', event => {
+        event.preventDefault();
+        submitTask(form, async () => {
+          await api('admin-status', {
+            id: form.dataset.id, version: form.dataset.version,
+            status: form.elements.status.value, note: form.elements.note.value
+          });
+          await loadReportList(root, true);
+          toast('Status saved. The resident can see the update in Notifications.');
+        });
+      });
+    });
+  };
+  // Replacing these properties keeps one active filter handler after a mutation.
+  search.oninput = draw;
+  status.onchange = draw;
+  draw();
+}
+
+function showPageError(root, error) {
+  const output = document.createElement('p');
+  output.className = 'wrap error backend-message';
+  output.setAttribute('role', 'alert');
+  output.textContent = error.message;
+  root.prepend(output);
+}
+
+
 const bind = {
   home(root){
     const items = document.querySelectorAll('#board .reveal');
@@ -457,136 +631,284 @@ const bind = {
     const s = root.querySelector('#boardSlider');
     slider(s);
   },
-  report(root){
-    fileList(root, 'rp-files', 'rp-list');
-    const category = root.querySelector('#rp-cat');
-    category.addEventListener('change', () => {
-      root.querySelector('#e-rp-cat').textContent = category.value ? '' : 'Please choose a category';
-      category.setAttribute('aria-invalid', String(!category.value));
-    });
-    root.querySelector('#repForm').addEventListener('submit', e => {
-      e.preventDefault();
-      const ok = validate(e.target, {'rp-title':'Please enter a title for your report', 'rp-desc':'Please describe the issue'});
-      const cat = e.target.querySelector('#rp-cat');
-      const catOk = !!cat.value;
-      e.target.querySelector('#e-rp-cat').textContent = catOk ? '' : 'Please choose a category';
-      cat.setAttribute('aria-invalid', String(!catOk));
-      if (!ok || !catOk){ if (ok) cat.focus(); return; }
-      root.querySelector('#rep-ref').textContent = 'RPT-' + new Date().getFullYear() + '-' + String(Math.floor(100 + Math.random()*900));
-      root.querySelector('#rep-form').hidden = true;
-      root.querySelector('#rep-done').hidden = false;
-      window.scrollTo({top:0, behavior:'smooth'});
-    });
-    root.querySelector('#rep-again').addEventListener('click', () => { go('report'); });
-  },
-  profile(root){
-    root.querySelector('#photo').addEventListener('change', e => {
-      const file = e.target.files[0]; if (!file) return;
-      user.photo = URL.createObjectURL(file);
-      toast('Picture updated. Select Update Profile to save.');
-      render();
-    });
-    root.querySelector('#profForm').addEventListener('submit', e => {
-      e.preventDefault();
-      if (!validate(e.target, {'pr-name':'Please enter your full name', 'pr-addr':'Please enter your address', 'pr-email':'Please enter a valid email address', 'pr-user':'Please enter a username'})) return;
-      Object.assign(user, {
-        name: e.target.querySelector('#pr-name').value.trim(),
-        address: e.target.querySelector('#pr-addr').value.trim(),
-        email: e.target.querySelector('#pr-email').value.trim(),
-        username: e.target.querySelector('#pr-user').value.trim()
+
+  async report(root) {
+    const form = root.querySelector('#repForm');
+    const button = form.querySelector('[type="submit"]');
+    const selectedFiles = fileList(root, 'rp-files', 'rp-list');
+    let existingFiles = 0;
+    let version = null;
+    const editId = new URLSearchParams(location.search).get('id');
+    const hint = root.querySelector('.drop .hint');
+    hint.textContent = `JPG, PNG or MP4, up to ${fmt(limits.upload_limit)} per file. Maximum ${limits.max_files} files, ${fmt(limits.total_upload_limit || limits.upload_limit * limits.max_files)} combined.`;
+    root.querySelector('#rp-files').accept = 'image/jpeg,image/png,video/mp4';
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const valid = validate(form, {
+        'rp-title': 'Please enter a title.',
+        'rp-cat': 'Please choose a category.',
+        'rp-loc': 'Please enter the location.',
+        'rp-desc': 'Please describe the issue.'
       });
-      toast('Your profile has been updated.');
-      render();
-    });
-    root.querySelector('#logout').addEventListener('click', () => toast('You have logged out.'));
-  },
-  password(root){
-    root.querySelector('#pwForm').addEventListener('submit', e => {
-      e.preventDefault();
-      const fm = e.target, a = fm.querySelector('#pw-new'), b = fm.querySelector('#pw-re');
-      const ea = fm.querySelector('#e-pw-new'), eb = fm.querySelector('#e-pw-re');
-      ea.textContent = a.value.length < 8 ? 'Password must be at least 8 characters' : '';
-      eb.textContent = !b.value ? 'Please re-enter your password' : (a.value !== b.value ? 'Passwords do not match' : '');
-      a.setAttribute('aria-invalid', String(!!ea.textContent));
-      b.setAttribute('aria-invalid', String(!!eb.textContent));
-      if (ea.textContent || eb.textContent){ (ea.textContent ? a : b).focus(); return; }
-      toast('Your password has been changed.');
-      go('profile');
-    });
-  },
-  signup(root){
-    root.querySelector('#suForm').addEventListener('submit', e => {
-      e.preventDefault();
-      if (!validate(e.target, {'su-name':'Please enter your name', 'su-addr':'Please enter your address', 'su-email':'Please enter a valid email address', 'su-user':'Please choose a username', 'su-pass':'Password must be at least 8 characters'})) return;
-      toast('Account created. Please log in.');
-      go('login');
-    });
-  },
-  login(root){
-    root.querySelector('#loForm').addEventListener('submit', e => {
-      e.preventDefault();
-      if (!validate(e.target, {'lo-user':'Please enter your username', 'lo-pass':'Please enter your password'})) return;
-      go('auth');
-    });
-  },
-  auth(root){
-    const cells = [...root.querySelectorAll('[data-otp]')];
-    const fill = (start, digits) => { [...digits].forEach((d, k) => { if (cells[start+k]) cells[start+k].value = d; }); cells[Math.min(start + digits.length, 5)].focus(); };
-    cells.forEach((c, i) => {
-      c.addEventListener('input', () => {
-        const d = c.value.replace(/\D/g, '');
-        if (d.length > 1){ fill(i, d); return; }
-        c.value = d;
-        if (d && i < 5) cells[i+1].focus();
-        root.querySelector('#e-otp').textContent = '';
+      if (!valid) return;
+      submitTask(form, async () => {
+        const removals = [...form.querySelectorAll('[name="remove_attachments[]"]:checked')];
+        if (existingFiles - removals.length + selectedFiles.length > limits.max_files) {
+          throw new Error(`Select at most ${limits.max_files} attachments in total.`);
+        }
+        if (selectedFiles.some(file => file.size > limits.upload_limit)) {
+          throw new Error(`Each file must be at most ${fmt(limits.upload_limit)}.`);
+        }
+        const total = selectedFiles.reduce((sum, file) => sum + file.size, 0);
+        if (limits.total_upload_limit && total + 65536 > limits.total_upload_limit) {
+          throw new Error('The combined upload is too large. Select fewer or smaller files.');
+        }
+        const data = new FormData();
+        data.set('title', form.querySelector('#rp-title').value);
+        data.set('category', form.querySelector('#rp-cat').value);
+        data.set('location', form.querySelector('#rp-loc').value);
+        data.set('description', form.querySelector('#rp-desc').value);
+        selectedFiles.forEach(file => data.append('attachments[]', file));
+        removals.forEach(box => data.append('remove_attachments[]', box.value));
+        if (editId) {
+          data.set('id', editId);
+          data.set('version', version);
+        }
+        const result = await api(editId ? 'report-update' : 'report-create', data);
+        if (editId) {
+          location.href = 'my-reports.html';
+          return;
+        }
+        root.querySelector('#rep-ref').textContent = result.report.reference;
+        root.querySelector('#rep-form').hidden = true;
+        root.querySelector('#rep-done').hidden = false;
+        window.scrollTo({top: 0, behavior: 'smooth'});
       });
-      c.addEventListener('keydown', e => {
-        if (e.key === 'Backspace' && !c.value && i > 0){ cells[i-1].value = ''; cells[i-1].focus(); }
-        if (e.key === 'ArrowLeft' && i > 0) cells[i-1].focus();
-        if (e.key === 'ArrowRight' && i < 5) cells[i+1].focus();
-      });
-      c.addEventListener('paste', e => { e.preventDefault(); fill(i, (e.clipboardData.getData('text')||'').replace(/\D/g, '')); });
     });
-    cells[0].focus();
-    root.querySelector('#otpForm').addEventListener('submit', e => {
-      e.preventDefault();
-      if (cells.some(c => !c.value)){ root.querySelector('#e-otp').textContent = 'Please enter all 6 digits.'; cells.find(c => !c.value).focus(); return; }
-      toast('Welcome back to ResiCare.');
-      go('home');
-    });
-    root.querySelector('#resend').addEventListener('click', () => toast('A new code has been sent to your email.'));
+    root.querySelector('#rep-again').addEventListener('click', () => go('report'));
+    if (editId) {
+      button.disabled = true;
+      try {
+        const {report: saved} = await api('report-get', {id: editId}, 'GET');
+        if (Number(saved.user_id) !== Number(user.id)) {
+          throw new Error('Use the Admin page to review another resident’s report.');
+        }
+        version = saved.version;
+        existingFiles = saved.attachments.length + (saved.legacy_attachment ? 1 : 0);
+        root.querySelector('h1').textContent = 'Edit report';
+        button.textContent = 'Save changes';
+        form.querySelector('#rp-title').value = saved.title;
+        form.querySelector('#rp-cat').value = saved.category;
+        form.querySelector('#rp-loc').value = saved.location;
+        form.querySelector('#rp-desc').value = saved.description;
+        const savedFiles = document.createElement('section');
+        savedFiles.className = 'current-attachments';
+        savedFiles.innerHTML = '<h3>Current attachments</h3>' + reportFileLinks(saved, true);
+        form.querySelector('.actions').before(savedFiles);
+        button.disabled = false;
+      } catch (error) {
+        formMessage(form, error.message);
+      }
+    }
   },
-  forgot(root){
-    root.querySelector('#fpForm').addEventListener('submit', e => {
-      e.preventDefault();
-      if (!validate(e.target, {'fp-email':'Please enter a valid email address'})) return;
-      root.querySelector('#fp-to').textContent = 'Sent to ' + root.querySelector('#fp-email').value.trim();
-      root.querySelector('#fp-step').hidden = true;
-      root.querySelector('#fp-done').hidden = false;
+  async myreports(root) {
+    await loadReportList(root, false);
+  },
+  async admin(root) {
+    await loadReportList(root, true);
+  },
+  async notification(root) {
+    const {updates} = await api('notifications', {}, 'GET');
+    if (!updates.length) return;
+    const panel = root.querySelector('.notification-panel');
+    panel.innerHTML = updates.map(update => `<article class="panel">
+      <h2>${esc(update.title)}</h2>
+      <p><span class="status-pill">${esc(update.new_status)}</span> · ${esc(update.created_at)}</p>
+      ${update.previous_status ? `<p>Previous status: ${esc(update.previous_status)}</p>` : ''}
+      ${update.note ? `<p class="report-description">${esc(update.note)}</p>` : ''}
+      <a class="link" href="my-reports.html">View my reports</a>
+    </article>`).join('');
+  },
+  profile(root) {
+    root.querySelector('#photo').addEventListener('change', async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      const form = root.querySelector('#profForm');
+      try {
+        if (file.size > limits.upload_limit) throw new Error('The profile image exceeds the server upload limit.');
+        const data = new FormData();
+        data.set('photo', file);
+        await api('profile-photo', data);
+        await refreshSession();
+        await render();
+        toast('Profile picture saved.');
+      } catch (error) {
+        formMessage(form, error.message);
+      }
+    });
+    root.querySelector('#profForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.target;
+      if (!validate(form, {
+        'pr-name': 'Please enter your name.', 'pr-addr': 'Please enter your address.',
+        'pr-email': 'Please enter a valid email.', 'pr-user': 'Please enter a username.'
+      })) return;
+      submitTask(form, async () => {
+        await api('profile', {
+          name: form.querySelector('#pr-name').value,
+          address: form.querySelector('#pr-addr').value,
+          email: form.querySelector('#pr-email').value,
+          username: form.querySelector('#pr-user').value
+        });
+        await refreshSession();
+        await render();
+        toast('Profile saved.');
+      });
+    });
+    root.querySelector('#logout').addEventListener('click', event => {
+      event.preventDefault();
+      api('logout').then(() => go('login')).catch(error => toast(error.message));
+    });
+  },
+  password(root) {
+    root.querySelector('#pwForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.target;
+      if (!validate(form, {
+        'pw-current': 'Enter your current password.',
+        'pw-new': 'Use at least 8 characters.',
+        'pw-re': 'Confirm the new password.'
+      })) return;
+      submitTask(form, async () => {
+        await api('change-password', {
+          current_password: form.querySelector('#pw-current').value,
+          new_password: form.querySelector('#pw-new').value,
+          confirm_password: form.querySelector('#pw-re').value
+        });
+        go('profile');
+      });
+    });
+  },
+  signup(root) {
+    root.querySelector('#suForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.target;
+      if (!validate(form, {
+        'su-name': 'Enter your name.', 'su-addr': 'Enter your address.',
+        'su-email': 'Enter a valid email.', 'su-user': 'Choose a username.',
+        'su-pass': 'Use at least 8 characters.'
+      })) return;
+      submitTask(form, async () => {
+        await api('signup', {
+          name: form.querySelector('#su-name').value,
+          address: form.querySelector('#su-addr').value,
+          email: form.querySelector('#su-email').value,
+          username: form.querySelector('#su-user').value,
+          password: form.querySelector('#su-pass').value
+        });
+        go('login');
+      });
+    });
+  },
+  login(root) {
+    root.querySelector('#loForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.target;
+      if (!validate(form, {'lo-user': 'Enter your username.', 'lo-pass': 'Enter your password.'})) return;
+      submitTask(form, async () => {
+        const result = await api('login', {
+          username: form.querySelector('#lo-user').value,
+          password: form.querySelector('#lo-pass').value
+        });
+        go(result.user.role === 'admin' ? 'admin' : 'home');
+      });
+    });
+  },
+  auth(root) {
+    // Optional email OTP is not part of the local username/password login flow.
+    const card = root.querySelector('.auth-card');
+    card.innerHTML = '<h1>Account access</h1><p>Use your username and password to sign in.</p><a class="btn" href="login.html">Log in</a>';
+  },
+  forgot(root) {
+    root.querySelector('#fpForm').addEventListener('submit', event => {
+      event.preventDefault();
+      const form = event.target;
+      if (!validate(form, {'fp-email': 'Enter a valid email.'})) return;
+      submitTask(form, () => api('forgot', {email: form.querySelector('#fp-email').value}));
     });
   }
 };
-const pages = {home, report, financial, facilities, contact, notification, profile, password, signup, login, auth, forgot, privacy};
-const titles = {home:'ResiCare', report:'Report Form', financial:'Financial Support', facilities:'Facilities', contact:'Contact Us', notification:'Notifications', profile:'Profile', password:'Change Password', signup:'Sign Up', login:'Log in', auth:'Authentication', forgot:'Forgot Password', privacy:'Privacy Policy'};
 
-function render(){
+const pages = {home, report, financial, facilities, contact, notification, profile, password, signup, login, auth, forgot, privacy, myreports, admin};
+const titles = {home:'ResiCare', report:'Report Form', financial:'Financial Support', facilities:'Facilities',
+  contact:'Contact Us', notification:'Notifications', profile:'Profile', password:'Change Password',
+  signup:'Sign Up', login:'Log in', auth:'Authentication', forgot:'Forgot Password',
+  privacy:'Privacy Policy', myreports:'My Reports', admin:'Report Administration'};
+
+async function render() {
   const name = document.body.dataset.page || 'home';
   const page = pages[name] ? name : 'home';
   document.body.classList.toggle('notification-view', page === 'notification');
   if (window._sliderStop) window._sliderStop();
   app.innerHTML = pages[page]();
-  if (bind[page]) bind[page](app);
   document.title = titles[page] + ' | ResiCare';
-  document.querySelectorAll('[data-r]').forEach(a => {
-    const on = a.dataset.r === page;
-    if (a.closest('.nav')) a.classList.toggle('active', on);
-    if (a.id === 'profBtn' || a.id === 'notificationBtn') a.classList.toggle('on', on);
+  document.querySelectorAll('[data-r]').forEach(link => {
+    const on = link.dataset.r === page;
+    if (link.closest('.nav')) link.classList.toggle('active', on);
+    if (link.id === 'profBtn' || link.id === 'notificationBtn') link.classList.toggle('on', on);
+    if (on) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
   });
   document.getElementById('hdr').classList.remove('open');
   document.getElementById('menuBtn').setAttribute('aria-expanded', 'false');
+  if (bind[page]) {
+    try {
+      await bind[page](app);
+    } catch (error) {
+      showPageError(app, error);
+    }
+  }
+}
+
+async function refreshSession() {
+  const result = await api('bootstrap', {}, 'GET');
+  if (result.user) user = result.user;
+  limits = result;
+  const adminLink = document.getElementById('adminLink');
+  if (adminLink) adminLink.hidden = !result.user || result.user.role !== 'admin';
+  return result;
+}
+
+async function start() {
+  const page = document.body.dataset.page || 'home';
+  try {
+    const result = await refreshSession();
+    if (page === 'auth') {
+      go(result.user ? 'home' : 'login');
+      return;
+    }
+    const protectedPages = ['report', 'myreports', 'profile', 'password', 'notification', 'admin'];
+    if (protectedPages.includes(page) && !result.user) {
+      go('login');
+      return;
+    }
+    if (page === 'admin' && result.user.role !== 'admin') {
+      app.innerHTML = '<div class="wrap page-top"><h1>Administrator access required</h1><a class="btn" href="my-reports.html">My Reports</a></div>';
+      return;
+    }
+    await render();
+  } catch (error) {
+    // Public information stays readable while a local database is being set up.
+    if (['home','financial','facilities','contact','privacy'].includes(page)) await render();
+    else app.innerHTML = '<div class="wrap page-top"><h1>Connection unavailable</h1><p id="connection-error" role="alert"></p></div>';
+    const output = document.getElementById('connection-error');
+    if (output) output.textContent = error.message;
+    else toast(error.message);
+  }
 }
 document.getElementById('menuBtn').addEventListener('click', () => {
-  const h = document.getElementById('hdr'), open = h.classList.toggle('open');
+  const open = document.getElementById('hdr').classList.toggle('open');
   document.getElementById('menuBtn').setAttribute('aria-expanded', String(open));
 });
-render();
+start();
+
