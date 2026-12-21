@@ -1,0 +1,65 @@
+/* Styles for database-backed report lists and management controls. */
+[hidden] { display: none !important; }
+.report-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 18px; margin-bottom: 24px; }
+.report-toolbar label { display: grid; gap: 7px; flex: 1 1 220px; font-weight: 600; }
+.report-toolbar input, .report-toolbar select,
+.admin-status-form select, .admin-status-form textarea {
+    width: 100%; min-height: 44px; padding: 10px 12px; box-sizing: border-box;
+    border: 1px solid #b9c9d3; border-radius: 8px; background: #fff; color: #172e3b; font: inherit;
+}
+.report-record { margin-bottom: 22px; }
+.report-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.report-heading h2 { margin: 5px 0 12px; font-size: 24px; overflow-wrap: anywhere; }
+.report-card-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-top: 20px;
+}
+.report-card-actions.admin-only {
+    justify-content: flex-end;
+}
+.report-card-actions .btn {
+    min-width: 160px;
+    min-height: 46px;
+    text-align: center;
+}
+@media (max-width: 520px) {
+    .report-card-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .report-card-actions .btn {
+        width: 100%;
+    }
+}
+.status-pill { display: inline-block; padding: 5px 12px; border-radius: 20px; background: #e2eff5; color: #1a4659; font-weight: 600; white-space: nowrap; }
+.report-description { white-space: pre-wrap; overflow-wrap: anywhere; margin: 16px 0; }
+.stored-files { padding-left: 22px; overflow-wrap: anywhere; }
+.stored-files li { padding: 8px 0; }
+.stored-files a { color: #155c75; text-decoration: underline; }
+.stored-files small { margin-left: 10px; }
+.stored-files label { display: inline-flex; align-items: center; gap: 6px; margin-left: 14px; }
+.stored-files input[type="checkbox"] { width: 18px; height: 18px; }
+.admin-status-form { display: grid; grid-template-columns: 1fr 2fr auto; align-items: end; gap: 16px; margin: 20px 0; }
+.admin-status-form label { display: grid; gap: 7px; }
+.admin-status-form textarea { resize: vertical; min-height: 80px; }
+.admin-status-form .backend-message { grid-column: 1 / -1; }
+.backend-message { white-space: pre-wrap; color: #9b2334; padding: 10px 0; }
+button:disabled { opacity: .6; cursor: wait; }
+summary { cursor: pointer; padding: 8px 0; }
+:focus-visible { outline: 3px solid #145e91; outline-offset: 3px; }
+.current-attachments { margin: 20px 0; }
+@media (max-width: 720px) {
+    .admin-status-form { grid-template-columns: 1fr; }
+    .report-heading { flex-direction: column; gap: 4px; }
+    .report-toolbar > .btn { width: 100%; }
+}
+.hdr, footer { background-color: #c5daff; }
+.band-tight { padding-top: 28px; }
+.wrap-narrow { max-width: 820px; }
+.wrap-form { max-width: 640px; }
+.hero-sub-clean { color: #737373; text-align: center; font-size: 22px; line-height: 1.55; }
+.auth-wordmark { color: #14a4ab; font-weight: 800; font-size: 28px; letter-spacing: -0.01em; line-height: 1.2; }
+.img-contain { object-fit: contain; padding: 36px; box-sizing: border-box; }
