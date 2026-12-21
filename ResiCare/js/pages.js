@@ -386,7 +386,6 @@ function forgot() {
     </div>
     <div id="fp-done" hidden>
       <div class="notice">${ic('check')}<div><b>Please check your inbox for the reset link.</b><div class="muted" id="fp-to" style="margin-top:4px;font-size:15px"></div></div></div>
-      <a class="btn ghost" href="login.html">Back to login</a>
     </div>
     <p class="foot"><a class="link" href="login.html">Back to login</a></p>
   </div></div>`;
@@ -411,4 +410,23 @@ function myreports() {
 
 function admin() {
   return reportsPage('Report Administration', 'Review resident reports, open attachments and update their status.');
+}
+
+function resetpassword() {
+  return `<div class="auth"><div class="auth-card">
+    <div class="auth-brand"><img class="auth-logo" src="assets/resicare-logo.webp" alt="ResiCare circular house logo" width="144" height="144"><div class="auth-wordmark">ResiCare</div></div>
+    <h1>Reset password</h1>
+    <p>Choose a new password with at least 8 characters.</p>
+    <div id="rp-step">
+      <form id="resetPwForm" novalidate>
+        ${f('rp-new', 'New Password', { type: 'password', ph: 'At least 8 characters', extra: 'data-min="8"', ac: 'new-password' })}
+        ${f('rp-re', 'Confirm New Password', { type: 'password', ph: 'Type the new password again', ac: 'new-password' })}
+        <button class="btn" type="submit">Update Password</button>
+      </form>
+    </div>
+    <div id="rp-done" hidden>
+      <div class="notice">${ic('check')}<div><b>Your password has been updated.</b><div class="muted" style="margin-top:4px;font-size:15px">You can now log in with your new password.</div></div></div>
+    </div>
+    <p class="foot"><a class="link" href="login.html">Back to login</a></p>
+  </div></div>`;
 }
