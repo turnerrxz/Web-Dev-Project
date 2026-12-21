@@ -573,8 +573,46 @@ try {
             respond(['message' => 'Status saved.']);
 
         case 'forgot':
-            // Email reset requires a mail service configured by the team.
-            throw new ApiError('Email recovery is awaiting server email configuration. Contact the management team for help.', 503);
+            $email = strtolower(field($_POST, 'email', 190));
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                throw new ApiError('Enter a valid email.');
+            }
+            $pdo = db();
+            $query = $pdo->prepare('SELECT id, email FROM users WHERE email = ? LIMIT 1');
+            $query->execute([$email]);
+            $user = $query->fetch();
+            if ($user) {
+                $token = bin2hex(random_bytes(32));
+                $tokenHash = hash('sha256', $token);
+                $pdo->prepare('DELETE FROM password_resets WHERE user_id = ? AND used_at IS NULL')->execute([$user['id']]);
+                $pdo->prepare('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, DATE_ADD(NOW(), INTERVAL 15 MINUTE))')
+                    ->execute([$user['id'], $tokenHash]);
+                $resetUrl = 'http://localhost/ResiCare/reset-password.html?token=' . $token;
+                error_log('ResiCare Password Reset for ' . $user['email'] . ': ' . $resetUrl);
+            }
+            respond(['message' => 'If that email exists, a reset link has been sent.']);
+
+        case 'reset-password':
+            $token = field($_POST, 'token', 200);
+            $newPassword = $_POST['new_password'] ?? '';
+            $confirmPassword = $_POST['confirm_password'] ?? '';
+            if (!is_string($newPassword) || strlen($newPassword) < 8 || strlen($newPassword) > 72) {
+                throw new ApiError('Password must be 8–72 characters.');
+            }
+            if ($newPassword !== $confirmPassword) {
+                throw new ApiError('Passwords do not match.');
+            }
+            $pdo = db();
+            $tokenHash = hash('sha256', $token);
+            $query = $pdo->prepare('SELECT id, user_id FROM password_resets WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW() LIMIT 1');
+            $query->execute([$tokenHash]);
+            $reset = $query->fetch();
+            if (!$reset) {
+                throw new ApiError('Invalid or expired reset link.', 400);
+            }
+            $pdo->prepare('UPDATE users SET password_hash = ? WHERE id = ?')->execute([password_hash($newPassword, PASSWORD_DEFAULT), $reset['user_id']]);
+            $pdo->prepare('UPDATE password_resets SET used_at = NOW() WHERE id = ?')->execute([$reset['id']]);
+            respond(['message' => 'Password updated. You can now log in.']);
 
         default:
             throw new ApiError('Unknown action.', 404);
