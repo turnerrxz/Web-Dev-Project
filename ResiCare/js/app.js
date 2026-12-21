@@ -348,18 +348,53 @@ const bind = {
       event.preventDefault();
       const form = event.target;
       if (!validate(form, { 'fp-email': 'Enter a valid email.' })) return;
-      submitTask(form, () => api('forgot', { email: form.querySelector('#fp-email').value }));
+      submitTask(form, async () => {
+        const email = form.querySelector('#fp-email').value.trim();
+        await api('forgot', { email });
+        root.querySelector('#fp-to').textContent = `Sent to ${email} (check Apache error.log locally)`;
+        root.querySelector('#fp-step').hidden = true;
+        root.querySelector('#fp-done').hidden = false;
+      });
+    });
+  },
+
+  resetpassword(root) {
+    const token = new URLSearchParams(location.search).get('token') || '';
+    const form = root.querySelector('#resetPwForm');
+    if (!token) {
+      formMessage(form, 'Missing reset token. Please open the full link from Apache error.log.');
+      form.querySelector('[type="submit"]').disabled = true;
+      return;
+    }
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      if (!validate(form, {
+        'rp-new': 'Use at least 8 characters.',
+        'rp-re': 'Please confirm your new password.'
+      })) return;
+      submitTask(form, async () => {
+        await api('reset-password', {
+          token,
+          new_password: form.querySelector('#rp-new').value,
+          confirm_password: form.querySelector('#rp-re').value
+        });
+        root.querySelector('#rp-step').hidden = true;
+        root.querySelector('#rp-done').hidden = false;
+      });
     });
   }
 };
 
 /* ---------- router & startup ---------- */
-const pages = { home, report, financial, facilities, contact, notification, profile, password, signup, login, auth, forgot, privacy, myreports, admin };
+const pages = {
+  home, report, financial, facilities, contact, notification, profile, password,
+  signup, login, auth, forgot, resetpassword, privacy, myreports, admin
+};
 const titles = {
   home: 'ResiCare', report: 'Report Form', financial: 'Financial Support', facilities: 'Facilities',
   contact: 'Contact Us', notification: 'Notifications', profile: 'Profile', password: 'Change Password',
   signup: 'Sign Up', login: 'Log in', auth: 'Authentication', forgot: 'Forgot Password',
-  privacy: 'Privacy Policy', myreports: 'My Reports', admin: 'Report Administration'
+  resetpassword: 'Reset Password', privacy: 'Privacy Policy', myreports: 'My Reports', admin: 'Report Administration'
 };
 
 async function render() {
